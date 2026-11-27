@@ -65,6 +65,7 @@
       tags: Array.isArray(raw.tags) ? raw.tags.map(String) : [],
       repo: raw.repo || '',
       updated: raw.updated || '',
+      beta: raw.beta === true,
       host: raw.host || HOSTS.find(([re]) => re.test(u.hostname))?.[1] || u.hostname,
       url: u.href,
     };
@@ -115,8 +116,11 @@
     route: 'home',
     showFavs: store.get('showFavs', true), // ⚙️ Settings → Show favourite apps (on Home)
     showRecent: store.get('showRecent', true), // ⚙️ Settings → Show recently used apps (on Home)
+    beta: store.get('beta', false), // ⚙️ Settings → Beta versions (off by default)
   };
 
+  /** Beta apps only show up (Beta tab, search, favourites…) while the Beta setting is on. */
+  const shown = (a) => !a.beta || state.beta;
   const isFav = (id) => state.favs.includes(id);
   const lastUsed = (id) => state.recent.find((r) => r.id === id)?.at ?? 0;
 
@@ -488,9 +492,10 @@
 
   const ROUTES = {
     home: { title: 'AppsGo' },
-    apps: { title: '📱 Apps', filter: (a) => a.type !== 'game', noun: ['app', 'apps'] },
-    games: { title: '🎮 Games', filter: (a) => a.type === 'game', noun: ['game', 'games'] },
-    favorites: { title: '❤️ Favourites', filter: (a) => isFav(a.id), noun: ['favourite', 'favourites'] },
+    apps: { title: '📱 Apps', filter: (a) => !a.beta && a.type !== 'game', noun: ['app', 'apps'] },
+    games: { title: '🎮 Games', filter: (a) => !a.beta && a.type === 'game', noun: ['game', 'games'] },
+    beta: { title: '🧪 Beta', filter: (a) => a.beta, noun: ['beta app', 'beta apps'] },
+    favorites: { title: '❤️ Favourites', filter: (a) => isFav(a.id) && shown(a), noun: ['favourite', 'favourites'] },
   };
 
   function render() {
@@ -509,6 +514,7 @@
       if (on) a.setAttribute('aria-current', 'page');
       else a.removeAttribute('aria-current');
     }
+    $('nav-beta').hidden = !state.beta;
     $('fav-count').hidden = !state.favs.length;
     $('fav-count').textContent = state.favs.length;
     $('q-clear').hidden = !state.query;
@@ -529,7 +535,7 @@
   }
 
   function renderHome() {
-    const favs = state.favs.map((id) => byId.get(id));
+    const favs = state.favs.map((id) => byId.get(id)).filter(shown);
     $('home-favs').innerHTML = !state.showFavs ? '' : favs.length
       ? `<section class="section">
           <div class="section-head"><h2 class="section-title"><span aria-hidden="true">❤️</span> Favourites</h2><a class="section-link" href="#/favorites">See all ›</a></div>
@@ -538,7 +544,7 @@
         </section>`
       : `<div class="card hint-card"><span aria-hidden="true">♡</span><span>Tap ♡ on any app or game card to keep it here for one-tap opening.</span></div>`;
 
-    const recent = state.recent.map((r) => byId.get(r.id));
+    const recent = state.recent.map((r) => byId.get(r.id)).filter(shown);
     $('home-recent').innerHTML = state.showRecent && recent.length
       ? `<section class="section">
           <div class="section-head"><h2 class="section-title"><span aria-hidden="true">🕘</span> Recently used</h2><button class="section-link" type="button" data-act="clear-recent">Clear</button></div>
@@ -562,7 +568,7 @@
   function renderList(route, searching) {
     const q = state.query.trim();
     // Searching from Home searches everything; elsewhere it searches within that page.
-    const base = route === 'home' ? APPS : APPS.filter(ROUTES[route].filter);
+    const base = route === 'home' ? APPS.filter(shown) : APPS.filter(ROUTES[route].filter);
 
     // Category pills (Apps / Games pages only, when there's more than one category).
     const cats = route === 'apps' || route === 'games' ? [...new Set(base.map((a) => a.category))].sort() : [];
@@ -879,7 +885,7 @@
       launch(id);
       return;
     }
-    const route = ROUTES[r] ? r : 'home';
+    const route = ROUTES[r] && (r !== 'beta' || state.beta) ? r : 'home';
     if (route !== state.route) {
       state.route = route;
       state.cat = '';
@@ -951,6 +957,7 @@
       $('set-multitask').checked = MULTITASK;
       $('set-show-favs').checked = state.showFavs;
       $('set-show-recent').checked = state.showRecent;
+      $('set-beta').checked = state.beta;
       openSheet(settings);
     });
     settings.addEventListener('cancel', (e) => {
@@ -976,6 +983,12 @@
         render();
       });
     }
+    $('set-beta').addEventListener('change', (e) => {
+      state.beta = e.target.checked;
+      store.set('beta', state.beta);
+      if (!state.beta && state.route === 'beta') location.hash = '#/';
+      else render();
+    });
     $('install-btn').addEventListener('click', onInstallClick);
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault(); // show our own "Install app" button instead of the browser's mini-bar

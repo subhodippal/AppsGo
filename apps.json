@@ -86,7 +86,7 @@
     },
     {
       "id": "monostrike",
-      "name": "Mono Strike",
+      "name": "Space Impact",
       "type": "game",
       "category": "Arcade",
       "url": "https://subhodippal.github.io/spaceImpact/",
@@ -236,6 +236,34 @@
       "tags": ["snake", "nokia", "classic", "retro", "arcade"],
       "repo": "https://github.com/subhodippal/snake_game",
       "updated": "2022-01-02"
+    },
+    {
+      "id": "gtakolkata",
+      "name": "GTA Kolkata",
+      "type": "game",
+      "beta": true,
+      "category": "Action",
+      "url": "https://subhodippal.github.io/gta-kolkata/",
+      "emoji": "🏙️",
+      "colors": ["#b45309", "#1e293b"],
+      "description": "An open-world city game set in Kolkata. Beta version.",
+      "tags": ["gta", "kolkata", "open world", "beta"],
+      "repo": "https://github.com/subhodippal/gta-kolkata",
+      "updated": "2026-11-27"
+    },
+    {
+      "id": "interiordesigner",
+      "name": "Interior Designer",
+      "type": "app",
+      "beta": true,
+      "category": "Design",
+      "url": "https://subhodippal.github.io/interiorDesigner/",
+      "emoji": "🛋️",
+      "colors": ["#0d9488", "#7c3aed"],
+      "description": "Plan and design room interiors. Beta version.",
+      "tags": ["interior", "design", "room", "furniture", "beta"],
+      "repo": "https://github.com/subhodippal/interiorDesigner",
+      "updated": "2026-11-27"
     }
   ]
 }
