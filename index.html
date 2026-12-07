@@ -156,6 +156,21 @@
         <input id="set-beta" class="switch" type="checkbox" role="switch" />
       </label>
 
+      <p class="set-group">Help</p>
+      <button id="fb-open" class="set-row" type="button" style="width:100%;text-align:left;font:inherit;color:inherit">
+        <span class="set-text">
+          <strong>💬 Add feedback</strong>
+          <span class="muted small">Tell me what you think of AppsGo or any app or game in it.</span>
+        </span>
+      </button>
+
+      <button id="fb-board-open" class="set-row" type="button" style="width:100%;text-align:left;font:inherit;color:inherit;margin-top:8px">
+        <span class="set-text">
+          <strong>⭐ See all feedback</strong>
+          <span class="muted small">Read what others said, like it and rate how useful it is.</span>
+        </span>
+      </button>
+
       <p class="set-group">Apps</p>
       <label class="set-row">
         <span class="set-text">
@@ -270,6 +285,40 @@
       <div class="row sheet-actions">
         <button class="btn btn-ghost grow" type="button" data-close="cancel">Cancel</button>
         <button id="confirm-ok" class="btn btn-danger grow" type="button" data-close="ok">OK</button>
+      </div>
+    </dialog>
+
+    <!-- Feedback: sent to OneDB (schema appsgo, table feedback). -->
+    <dialog id="fb-sheet" class="dialog sheet" aria-labelledby="fb-title">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <h3 id="fb-title">💬 Add feedback</h3>
+      <form id="fb-form" autocomplete="off">
+        <label class="fb-lab" for="fb-name">Your name</label>
+        <input id="fb-name" class="fb-in" type="text" maxlength="80" placeholder="Your name" />
+        <label class="fb-lab" for="fb-for">For</label>
+        <div class="fb-wrap">
+          <input id="fb-for" class="fb-in" type="text" maxlength="120" placeholder="AppsGo, or search an app or game…" />
+          <div id="fb-list" class="fb-list" role="listbox" hidden></div>
+        </div>
+        <label class="fb-lab" for="fb-msg">Message <span class="muted small">(type @ to pick an app)</span></label>
+        <textarea id="fb-msg" class="fb-in" rows="5" maxlength="2000" placeholder="What do you like? What should change?"></textarea>
+        <p id="fb-note" class="muted small" hidden></p>
+        <div class="row" style="display:flex;margin-top:12px">
+          <button class="btn btn-ghost grow" type="button" data-close="cancel">Cancel</button>
+          <button id="fb-send" class="btn btn-gradient grow" type="submit">Submit</button>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- Public feedback board: everyone can read, like / dislike and rate 1-5. -->
+    <dialog id="fb-board" class="dialog sheet" aria-labelledby="fbb-title">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <h3 id="fbb-title">⭐ Feedback</h3>
+      <select id="fbb-filter" class="fb-in" aria-label="Show feedback for"></select>
+      <div id="fbb-list" class="fbb-list"></div>
+      <div class="row" style="display:flex;margin-top:12px">
+        <button class="btn btn-ghost grow" type="button" data-close="cancel">Close</button>
+        <button id="fbb-add" class="btn btn-gradient grow" type="button">💬 Add feedback</button>
       </div>
     </dialog>
 

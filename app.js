@@ -967,7 +967,296 @@
     render();
   }
 
+  // ---------- feedback ----------
+  // Saved in OneDB (schema "appsgo", table "feedback") through Supabase's REST API. Works without signing in.
+  // If the phone is offline, the message waits in localStorage and is sent the next time AppsGo opens online.
+  const FB_URL = 'https://knhhgslvuyiqaotlyvez.supabase.co';
+  const FB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtuaGhnc2x2dXlpcWFvdGx5dmV6Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTE5NjM0MjgsImV4cCI6MjEwNzUzOTQyOH0.XNXJ9SlMVDRGeZ_usuqU27TGHA26l-UGjHVVz4PUgQ0';
+  const fb = { app: null }; // chosen app: { id, name } (null = AppsGo itself)
+
+  async function fbPost(row) {
+    const res = await fetch(FB_URL + '/rest/v1/feedback', {
+      method: 'POST',
+      headers: {
+        apikey: FB_KEY, Authorization: 'Bearer ' + FB_KEY, 'Content-Type': 'application/json',
+        'Content-Profile': 'appsgo', Prefer: 'return=minimal',
+      },
+      body: JSON.stringify(row),
+    });
+    if (!res.ok && res.status !== 409) throw new Error('HTTP ' + res.status);
+  }
+
+  async function fbFlush() {
+    const q = store.get('fbQueue', []);
+    if (!q.length || !navigator.onLine) return;
+    const left = [];
+    for (const row of q) {
+      try { await fbPost(row); } catch { left.push(row); }
+    }
+    store.set('fbQueue', left);
+  }
+
+  const fbVoter = () => {
+    let v = store.get('fbVoter', '');
+    if (!v) { v = (crypto.randomUUID ? crypto.randomUUID() : 'v' + Math.random().toString(36).slice(2) + Date.now().toString(36)); store.set('fbVoter', v); }
+    return v;
+  };
+  async function fbRpc(fn, args) {
+    const res = await fetch(FB_URL + '/rest/v1/rpc/' + fn, {
+      method: 'POST',
+      headers: { apikey: FB_KEY, Authorization: 'Bearer ' + FB_KEY, 'Content-Type': 'application/json', 'Content-Profile': 'appsgo' },
+      body: JSON.stringify(args),
+    });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const t = await res.text();
+    return t ? JSON.parse(t) : null;
+  }
+  const ago = (iso) => {
+    const s = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+    if (s < 60) return 'just now';
+    if (s < 3600) return Math.floor(s / 60) + 'm ago';
+    if (s < 86400) return Math.floor(s / 3600) + 'h ago';
+    if (s < 86400 * 30) return Math.floor(s / 86400) + 'd ago';
+    return new Date(iso).toLocaleDateString();
+  };
+
+  async function fbLoadBoard() {
+    const host = $('fbb-list');
+    const app = $('fbb-filter').value;
+    host.innerHTML = '<p class="muted">Loading…</p>';
+    if (!navigator.onLine) { host.innerHTML = '<p class="muted">You are offline. Feedback needs internet to load.</p>'; return; }
+    let rows;
+    try {
+      rows = await fbRpc('feedback_list', { p_voter: fbVoter(), p_app: app === '*' ? null : app, p_limit: 100 });
+    } catch {
+      host.innerHTML = '<p class="muted">Couldn\'t load feedback right now.</p>';
+      return;
+    }
+    host.textContent = '';
+    if (!rows.length) { host.innerHTML = '<p class="muted">No feedback here yet. Be the first!</p>'; return; }
+    for (const r of rows) host.append(fbCard(r));
+  }
+
+  function fbCard(r) {
+    const card = document.createElement('div');
+    card.className = 'fb-card';
+    const top = document.createElement('div');
+    top.className = 'fb-top';
+    const who = document.createElement('b');
+    who.textContent = r.name || 'Anonymous';
+    const chip = document.createElement('span');
+    chip.className = 'fb-chip';
+    chip.textContent = '@' + (r.app_name || 'AppsGo');
+    const when = document.createElement('span');
+    when.className = 'muted';
+    when.textContent = ago(r.created_at);
+    top.append(who, chip, when);
+    const msg = document.createElement('p');
+    msg.className = 'fb-msg';
+    msg.textContent = r.message;
+
+    const act = document.createElement('div');
+    act.className = 'fb-act';
+    const up = document.createElement('button');
+    const down = document.createElement('button');
+    up.type = down.type = 'button';
+    const paint = () => {
+      up.textContent = '👍 ' + r.likes;
+      down.textContent = '👎 ' + r.dislikes;
+      up.classList.toggle('on', r.my_vote === 1);
+      down.classList.toggle('on', r.my_vote === -1);
+    };
+    paint();
+    const vote = async (v) => {
+      const next = r.my_vote === v ? 0 : v;
+      if (!navigator.onLine) return toast('Go online to vote');
+      try {
+        await fbRpc('vote_feedback', { p_feedback: r.id, p_voter: fbVoter(), p_vote: next });
+        if (r.my_vote === 1) r.likes--;
+        if (r.my_vote === -1) r.dislikes--;
+        r.my_vote = next || null;
+        if (next === 1) r.likes++;
+        if (next === -1) r.dislikes++;
+        paint();
+      } catch { toast('Couldn\'t save your vote'); }
+    };
+    up.addEventListener('click', () => vote(1));
+    down.addEventListener('click', () => vote(-1));
+    act.append(up, down);
+
+    // "How useful is this?" 1-5 pull bar
+    const rate = document.createElement('div');
+    rate.className = 'fb-rate' + (r.my_rating ? '' : ' unrated');
+    const label = document.createElement('div');
+    const range = document.createElement('input');
+    range.type = 'range'; range.min = 1; range.max = 5; range.step = 1; range.value = r.my_rating || 3;
+    range.setAttribute('aria-label', 'How useful is this? 1 to 5');
+    const scale = document.createElement('div');
+    scale.className = 'fb-scale';
+    scale.innerHTML = '<span>1 not useful</span><span>5 very useful</span>';
+    const text = () => {
+      const avg = r.rating_count ? '★ ' + Number(r.rating_avg).toFixed(1) + ' (' + r.rating_count + ')' : 'No ratings yet';
+      label.textContent = 'How useful? ' + avg + ' · ' + (r.my_rating ? 'you: ' + r.my_rating : 'slide to rate');
+    };
+    text();
+    range.addEventListener('input', () => { label.textContent = 'How useful? You: ' + range.value + ' / 5'; });
+    range.addEventListener('change', async () => {
+      if (!navigator.onLine) { toast('Go online to rate'); return; }
+      const n = Number(range.value);
+      try {
+        await fbRpc('vote_feedback', { p_feedback: r.id, p_voter: fbVoter(), p_rating: n });
+        const total = Number(r.rating_avg || 0) * r.rating_count - (r.my_rating || 0) + n;
+        if (!r.my_rating) r.rating_count++;
+        r.rating_avg = total / r.rating_count;
+        r.my_rating = n;
+        rate.classList.remove('unrated');
+        text();
+      } catch { toast('Couldn\'t save your rating'); text(); }
+    });
+    rate.append(label, range, scale);
+    card.append(top, msg, act, rate);
+    return card;
+  }
+
+  function fbOpenBoard(appId) {
+    const sel = $('fbb-filter');
+    sel.textContent = '';
+    const add = (v, t) => { const o = document.createElement('option'); o.value = v; o.textContent = t; sel.append(o); };
+    add('*', 'All feedback');
+    add('', '🧩 AppsGo');
+    for (const a of APPS.filter(shown)) add(a.id, a.emoji + ' ' + a.name);
+    sel.value = appId == null ? '*' : appId;
+    openSheet($('fb-board'));
+    fbLoadBoard();
+  }
+
+  /** Suggestions for the "For" box and for @mentions in the message. */
+  function fbSuggest(q, host, pick) {
+    const t = q.trim().toLowerCase();
+    const items = [{ id: '', name: 'AppsGo', sub: 'this app itself' }]
+      .concat(APPS.filter(shown).map((a) => ({ id: a.id, name: a.name, sub: a.type === 'game' ? 'game' : 'app', emoji: a.emoji })))
+      .filter((a) => !t || a.name.toLowerCase().includes(t) || a.id.includes(t))
+      .slice(0, 30);
+    host.textContent = '';
+    for (const a of items) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.setAttribute('role', 'option');
+      const n = document.createElement('span');
+      n.textContent = (a.emoji ? a.emoji + ' ' : '🧩 ') + a.name;
+      const s = document.createElement('span');
+      s.className = 'muted';
+      s.textContent = a.sub;
+      b.append(n, s);
+      b.addEventListener('mousedown', (e) => e.preventDefault()); // keep the text box focused
+      b.addEventListener('click', () => pick(a));
+      host.append(b);
+    }
+    host.hidden = !items.length;
+  }
+
+  function fbSetApp(a) {
+    fb.app = a.id ? { id: a.id, name: a.name } : null;
+    $('fb-for').value = a.name;
+    $('fb-list').hidden = true;
+  }
+
+  function wireFeedback() {
+    const sheet = $('fb-sheet');
+    wireSheet(sheet);
+    wireSheet($('fb-board'));
+    $('fb-board-open').addEventListener('click', () => {
+      closeSheet($('settings'));
+      setTimeout(() => fbOpenBoard(), 230);
+    });
+    $('fbb-filter').addEventListener('change', fbLoadBoard);
+    $('fbb-add').addEventListener('click', () => {
+      const f = $('fbb-filter').value;
+      closeSheet($('fb-board'));
+      setTimeout(() => fbOpenForm(f === '*' ? null : f), 230);
+    });
+    const fbOpenForm = (appId) => {
+      $('fb-name').value = store.get('fbName', '');
+      const a = appId ? byId.get(appId) : null;
+      fb.app = a ? { id: a.id, name: a.name } : null;
+      $('fb-for').value = a ? a.name : 'AppsGo';
+      $('fb-msg').value = '';
+      $('fb-note').hidden = true;
+      $('fb-list').hidden = true;
+      openSheet(sheet);
+    };
+    $('fb-open').addEventListener('click', () => {
+      closeSheet($('settings'));
+      setTimeout(() => fbOpenForm(null), 230);
+    });
+
+    const forIn = $('fb-for');
+    const showFor = () => fbSuggest(forIn.value === 'AppsGo' || fb.app?.name === forIn.value ? '' : forIn.value, $('fb-list'), fbSetApp);
+    forIn.addEventListener('focus', () => { forIn.select(); showFor(); });
+    forIn.addEventListener('input', () => { fb.app = null; showFor(); });
+    forIn.addEventListener('blur', () => setTimeout(() => {
+      $('fb-list').hidden = true;
+      // typed an exact app name without picking it
+      const m = APPS.find((a) => a.name.toLowerCase() === forIn.value.trim().toLowerCase());
+      if (m) fb.app = { id: m.id, name: m.name };
+    }, 150));
+
+    // @ in the message: pick an app from the list; it fills the "For" box
+    const msg = $('fb-msg');
+    let at = null; // { start, end } of the "@word" being typed
+    msg.addEventListener('input', () => {
+      const pos = msg.selectionStart;
+      const m = /@([^\s@]*)$/.exec(msg.value.slice(0, pos));
+      if (!m) { at = null; $('fb-list').hidden = true; return; }
+      at = { start: pos - m[0].length, end: pos };
+      fbSuggest(m[1], $('fb-list'), (a) => {
+        const name = a.name;
+        msg.setRangeText('@' + name + ' ', at.start, at.end, 'end');
+        fbSetApp(a);
+        at = null;
+        msg.focus();
+      });
+    });
+
+    $('fb-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const text = msg.value.trim();
+      const note = $('fb-note');
+      if (!text) { note.textContent = 'Please write a message.'; note.hidden = false; msg.focus(); return; }
+      const name = $('fb-name').value.trim();
+      store.set('fbName', name);
+      if (!fb.app) {
+        const m = APPS.find((a) => a.name.toLowerCase() === forIn.value.trim().toLowerCase());
+        if (m) fb.app = { id: m.id, name: m.name };
+      }
+      const row = {
+        id: crypto.randomUUID ? crypto.randomUUID() : undefined,
+        app_id: fb.app ? fb.app.id : '',
+        app_name: fb.app ? fb.app.name : (forIn.value.trim() && forIn.value.trim() !== 'AppsGo' ? forIn.value.trim().slice(0, 120) : 'AppsGo'),
+        name,
+        message: text.slice(0, 2000),
+      };
+      if (!row.id) delete row.id;
+      const btn = $('fb-send');
+      btn.disabled = true;
+      try {
+        if (!navigator.onLine) throw new Error('offline');
+        await fbPost(row);
+        toast('✅ Thanks for your feedback!');
+        setTimeout(() => fbOpenBoard(row.app_id), 350);
+      } catch {
+        store.set('fbQueue', [...store.get('fbQueue', []), row]);
+        toast('📥 Saved. It will be sent when you are online.');
+      }
+      btn.disabled = false;
+      closeSheet(sheet);
+    });
+  }
+
   function start() {
+    wireFeedback();
+    fbFlush();
+    addEventListener('online', fbFlush);
     for (const el of document.querySelectorAll('.max-running')) el.textContent = MAX_RUNNING;
     renderThemeChoice();
     renderStatus();
