@@ -157,6 +157,16 @@
    * can't be told apart. The opener link is cut by hand instead.)
    */
   function openInBrowser(app, { ownWindow = false } = {}) {
+    // Installed AppsGo on Android: window.open() shows the page in a Chrome "custom tab" that belongs to
+    // AppsGo, where the app's own Install button doesn't work and it can even look "already installed".
+    // An intent link opens the real Chrome app instead (falls back to the plain link if Chrome isn't there).
+    if (/Android/.test(navigator.userAgent) && (matchMedia('(display-mode: standalone)').matches || document.referrer.startsWith('android-app://'))) {
+      try {
+        const u = new URL(app.url, location.href);
+        location.href = `intent://${u.host}${u.pathname}${u.search}${u.hash}#Intent;scheme=${u.protocol.replace(':', '')};package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(u.href)};end`;
+        return;
+      } catch { /* fall through to the normal way */ }
+    }
     const features = ownWindow
       ? `popup,width=${Math.min(screen.availWidth, 1280)},height=${Math.min(screen.availHeight, 900)}`
       : '';
