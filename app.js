@@ -157,7 +157,6 @@
     if (/Android/.test(navigator.userAgent) && (matchMedia('(display-mode: standalone)').matches || document.referrer.startsWith('android-app://'))) {
       try {
         const u = new URL(app.url, location.href);
-        toast('If you don\u2019t see Install: tap \u22ee \u2192 Open in Chrome', 6000);
         location.href = `intent://${u.host}${u.pathname}${u.search}${u.hash}#Intent;scheme=${u.protocol.replace(':', '')};package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(u.href)};end`;
         return;
       } catch { /* fall through to the normal way */ }
@@ -843,7 +842,8 @@
   const isHosted = () => /^https?:$/.test(location.protocol);
 
   function renderInstall() {
-    $('install-btn').hidden = isStandalone() || installed; // already running as the installed app
+    $('install-row').hidden = isStandalone() || installed; // already running as the installed app
+    $('pwa-note').hidden = !isStandalone();
   }
 
   async function onInstallClick() {

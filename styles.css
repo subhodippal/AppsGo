@@ -703,3 +703,9 @@ body.has-dock .toast { bottom: calc(env(safe-area-inset-bottom) + 130px); }
 .net-banner.offline { background: #facc15; color: #422006; box-shadow: 0 2px 10px rgb(250 204 21 / .55); animation: net-pulse 2s ease-in-out infinite; }
 .net-banner.online { background: #22c55e; color: #fff; }
 @keyframes net-pulse { 50% { box-shadow: 0 2px 18px rgb(250 204 21 / .95); } }
+
+/* Installed app only: how to open apps and games in the browser */
+.pwa-note { display: flex; gap: 10px; align-items: flex-start; margin: 10px 14px 0; padding: 10px 12px; border-radius: 12px;
+  background: var(--primary-soft); color: var(--text); font-size: .9rem; line-height: 1.35; border: 1px solid var(--border); }
+.pwa-note[hidden] { display: none; }
+#install-row[hidden] { display: none; }
