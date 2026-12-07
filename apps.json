@@ -1,8 +1,8 @@
 {
   "apps": [
     {
-      "id": "notesgo",
-      "name": "NotesGo",
+      "id": "notes",
+      "name": "Notes",
       "type": "app",
       "category": "Productivity",
       "url": "https://subhodippal.github.io/NotesGo/",
@@ -57,8 +57,8 @@
       "updated": "2025-08-08"
     },
     {
-      "id": "rebound3d",
-      "name": "Rebound 3D",
+      "id": "bounce3d",
+      "name": "Bounce 3D",
       "type": "game",
       "category": "Arcade",
       "url": "https://subhodippal.github.io/bounce3d/",
@@ -71,8 +71,8 @@
       "updated": "2026-11-15"
     },
     {
-      "id": "slither3d",
-      "name": "Slither 3D",
+      "id": "snake3d",
+      "name": "Snake 3D",
       "type": "game",
       "category": "Arcade",
       "url": "https://subhodippal.github.io/snake3d/",
@@ -85,7 +85,7 @@
       "updated": "2026-11-15"
     },
     {
-      "id": "monostrike",
+      "id": "spaceImpact",
       "name": "Space Impact",
       "type": "game",
       "category": "Arcade",
@@ -168,8 +168,8 @@
       "updated": "2026-11-10"
     },
     {
-      "id": "colorcard3d",
-      "name": "Color Card 3D",
+      "id": "uno3d",
+      "name": "UNO 3D",
       "type": "game",
       "category": "Card",
       "url": "https://subhodippal.github.io/uno3D/",

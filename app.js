@@ -804,9 +804,27 @@
 
   // ---------- online status ----------
 
+  let wasOffline = !navigator.onLine;
+  let backTimer = 0;
   function renderStatus() {
     $('status').hidden = navigator.onLine;
     $('status').textContent = '📴 Offline';
+    const b = $('net-banner');
+    clearTimeout(backTimer);
+    if (!navigator.onLine) {
+      wasOffline = true;
+      b.className = 'net-banner offline';
+      b.textContent = '📴 No internet connection. Installed apps still open, but online-only apps won’t load until you’re back online.';
+      b.hidden = false;
+    } else if (wasOffline) {
+      wasOffline = false;
+      b.className = 'net-banner online';
+      b.textContent = '✅ Back online';
+      b.hidden = false;
+      backTimer = setTimeout(() => { b.hidden = true; }, 3000);
+    } else {
+      b.hidden = true;
+    }
   }
 
   // ---------- install ----------
