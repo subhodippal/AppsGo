@@ -135,18 +135,12 @@
   async function launch(id) {
     const app = byId.get(id);
     if (!app) return;
-    // Running limit reached: ask which app to close first (or don't open this one).
-    if (app.open !== 'browser' && !(await ensureRoom(app))) return;
     state.recent = [{ id, at: Date.now() }, ...state.recent.filter((r) => r.id !== id)].slice(0, RECENT_MAX);
     state.opens[id] = (state.opens[id] || 0) + 1;
     store.set('recent', state.recent);
     store.set('opens', state.opens);
     if (!navigator.onLine) toast("📴 You're offline, so it may not open");
-    if (app.open === 'browser') openInBrowser(app);
-    else {
-      openPlayer(app.id); // inside AppsGo (iframe); "open": "browser" in apps.json skips this
-      toast('Open app in extended mode for better experience or if facing login issue', 4500, EXTEND_SVG);
-    }
+    openInBrowser(app); // always the browser: the in-app player is switched off
     render();
   }
 
